@@ -128,6 +128,13 @@ bool target_s390x(void);
 bool target_base_riscv(void);
 
 /**
+ * target_riscv32:
+ *
+ * Returns whether the target architecture is riscv32
+ */
+bool target_riscv32(void);
+
+/**
  * target_riscv64:
  *
  * Returns whether the target architecture is riscv64

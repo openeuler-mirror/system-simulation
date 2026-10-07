@@ -31,9 +31,14 @@ riscv_system_ss.add(files(
   'riscv-qmp-cmds.c',
 ))
 
+riscv_user_ss = ss.source_set()
+riscv_common_system_ss = ss.source_set()
+
 subdir('tcg')
 subdir('kvm')
 
 target_arch += {'riscv': riscv_ss}
 target_system_arch += {'riscv': riscv_system_ss}
 target_stubs_arch += {'riscv': riscv_stubs_ss}
+target_user_arch += {'riscv': riscv_user_ss}
+target_common_system_arch += {'riscv': riscv_common_system_ss}

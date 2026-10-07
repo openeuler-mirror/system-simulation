@@ -670,7 +670,7 @@ const char *riscv_excp_name(int excp);
 char *riscv_isa_string(RISCVCPU *cpu);
 int riscv_cpu_max_xlen(RISCVCPUClass *mcc);
 bool riscv_cpu_option_set(RISCVCPU *cpu, const char *optname);
-void riscv_cpu_enter_debug_mode(CPURISCVState *env, target_ulong pc,
+void riscv_cpu_enter_debug_mode(CPURISCVState *env, uint64_t pc,
                                 uint32_t cause);
 void riscv_cpu_leave_debug_mode(CPURISCVState *env);
 

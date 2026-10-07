@@ -16,7 +16,6 @@ riscv_ss.add(when: 'CONFIG_ARM_COMPATIBLE_SEMIHOSTING',
 		     if_true: files('common-semi-target.c'))
 
 riscv_ss.add(files(
-  'cpu.c',
   'gdbstub.c',
 ))
 
@@ -33,6 +32,14 @@ riscv_system_ss.add(files(
 
 riscv_user_ss = ss.source_set()
 riscv_common_system_ss = ss.source_set()
+
+riscv_user_ss.add(files(
+  'cpu.c',
+))
+
+riscv_common_system_ss.add(files(
+  'cpu.c',
+))
 
 subdir('tcg')
 subdir('kvm')

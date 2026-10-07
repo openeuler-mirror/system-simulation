@@ -356,7 +356,7 @@ static void pmu_timer_trigger_irq(RISCVCPU *cpu,
     CPURISCVState *env = &cpu->env;
     PMUCTRState *counter;
     int64_t irq_trigger_at;
-    target_ulong ctr_lo = 0, ctr_hi = 0;
+    uint64_t ctr_lo = 0, ctr_hi = 0;
     uint64_t curr_ctr_val;
     uint64_t ctr_val;
 

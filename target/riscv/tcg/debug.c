@@ -174,12 +174,12 @@ bool tdata_available(CPURISCVState *env, int tdata_index)
     return tdata_mapping[trigger_type][tdata_index];
 }
 
-target_ulong tselect_csr_read(CPURISCVState *env)
+uint64_t tselect_csr_read(CPURISCVState *env)
 {
     return env->trigger_cur;
 }
 
-void tselect_csr_write(CPURISCVState *env, target_ulong val)
+void tselect_csr_write(CPURISCVState *env, uint64_t val)
 {
     if (val < env->num_triggers) {
         env->trigger_cur = val;
@@ -947,7 +947,7 @@ static int itrigger_get_adjust_count(CPURISCVState *env)
     return count;
 }
 
-target_ulong tdata_csr_read(CPURISCVState *env, int tdata_index)
+uint64_t tdata_csr_read(CPURISCVState *env, int tdata_index)
 {
     int trigger_type;
     switch (tdata_index) {
@@ -968,7 +968,7 @@ target_ulong tdata_csr_read(CPURISCVState *env, int tdata_index)
     }
 }
 
-void tdata_csr_write(CPURISCVState *env, int tdata_index, target_ulong val)
+void tdata_csr_write(CPURISCVState *env, int tdata_index, uint64_t val)
 {
     int trigger_type;
 
@@ -1005,11 +1005,11 @@ void tdata_csr_write(CPURISCVState *env, int tdata_index, target_ulong val)
     }
 }
 
-target_ulong tinfo_csr_read(CPURISCVState *env)
+uint64_t tinfo_csr_read(CPURISCVState *env)
 {
-    target_ulong val = BIT(TRIGGER_TYPE_AD_MATCH) |
-                       BIT(TRIGGER_TYPE_INST_CNT) |
-                       BIT(TRIGGER_TYPE_AD_MATCH6);
+    uint64_t val = BIT(TRIGGER_TYPE_AD_MATCH) |
+                   BIT(TRIGGER_TYPE_INST_CNT) |
+                   BIT(TRIGGER_TYPE_AD_MATCH6);
 
     if (debug_trigger_version_1_0(env)) {
         val = deposit64(val, TINFO_VERSION_OFFSET, TINFO_VERSION_LEN, 1);

@@ -24,7 +24,6 @@ riscv_stubs_ss = ss.source_set()
 riscv_system_ss = ss.source_set()
 riscv_system_ss.add(files(
   'monitor.c',
-  'time_helper.c',
 ))
 
 riscv_user_ss = ss.source_set()
@@ -39,6 +38,7 @@ riscv_common_system_ss.add(files(
   'cpu.c',
   'machine.c',
   'riscv-qmp-cmds.c',
+  'time_helper.c',
 ))
 
 subdir('tcg')

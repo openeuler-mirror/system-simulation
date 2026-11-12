@@ -190,6 +190,13 @@ so the concept of an 'unavailable' trace event no longer exists.
 The ``ignore-unavailable`` parameter in ``trace-event-set-state``
 thus has no effect and should no longer be used.
 
+``alias`` field of ``MachineInfo`` (since 12.0)
+'''''''''''''''''''''''''''''''''''''''''''''''
+
+The ``MachineInfo`` struct now has an ``aliases`` field which
+can report multiple aliases per machine, thus the ``alias``
+field is now redundant.
+
 Human Machine Protocol (HMP) commands
 -------------------------------------
 

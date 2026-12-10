@@ -22,6 +22,8 @@
 #include "qapi/error.h"
 #include "qemu/error-report.h"
 #include "qemu/target-info.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "hw/intc/sifive_plic.h"
 #include "hw/intc/riscv_aclint.h"
 #include "system/system.h"
@@ -79,6 +81,9 @@ static void shakti_c_machine_instance_init(Object *obj)
 static void shakti_c_machine_class_init(ObjectClass *klass, const void *data)
 {
     MachineClass *mc = MACHINE_CLASS(klass);
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(klass);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV64);
     static const char * const valid_cpu_types[] = {
         RISCV_CPU_TYPE_NAME("shakti-c"),
         NULL
@@ -98,7 +103,6 @@ static const TypeInfo shakti_c_machine_type_info = {
     .class_init = shakti_c_machine_class_init,
     .instance_init = shakti_c_machine_instance_init,
     .instance_size = sizeof(ShaktiCMachineState),
-    .is_available = target_riscv64,
 };
 
 static void shakti_c_machine_type_info_register(void)
@@ -188,7 +192,6 @@ static const TypeInfo shakti_c_type_info = {
     .class_init = shakti_c_soc_class_init,
     .instance_init = shakti_c_soc_instance_init,
     .instance_size = sizeof(ShaktiCSoCState),
-    .is_available = target_riscv64,
 };
 
 static void shakti_c_type_info_register(void)

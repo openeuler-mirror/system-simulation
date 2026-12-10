@@ -3398,41 +3398,8 @@ void riscv_isa_write_fdt(RISCVCPU *cpu, void *fdt, char *nodename)
 }
 #endif
 
-/*
- * Returns true for targets supporting 32-bit CPUs
- * (32-bit user-/system-mode or 64-bit system-mode).
- */
-static bool riscv_cpu_supports_rv32(void)
-{
-#ifdef CONFIG_USER_ONLY
-    return target_riscv32();
-#else
-    return true;
-#endif
-}
-
-/*
- * Returns true for targets supporting 64-bit CPUs
- * (64-bit user and system-mode).
- */
-static bool riscv_cpu_supports_rv64(void)
-{
-    return target_riscv64();
-}
-
-/*
- * Returns true for targets supporting 128-bit CPUs
- * (64-bit system-mode on TCG).
- */
-#if !defined(CONFIG_USER_ONLY) && defined(CONFIG_TCG)
-static bool riscv_cpu_supports_rv128(void)
-{
-    return target_riscv64();
-}
-#endif
-
 #define DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, \
-                              abstract_, avail_fn, ...)    \
+                              abstract_, ...)              \
     {                                                      \
         .name = (type_name),                               \
         .parent = (parent_type_name),                      \
@@ -3443,31 +3410,26 @@ static bool riscv_cpu_supports_rv128(void)
              .cfg.max_satp_mode = -1,                      \
              __VA_ARGS__                                   \
         },                                                 \
-        .is_available = (avail_fn),                        \
     }
 
 #define DEFINE_ABSTRACT_RISCV_CPU(type_name, parent_type_name, ...) \
-    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, true, NULL, __VA_ARGS__)
+    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, true, __VA_ARGS__)
 
 #define DEFINE_RISCV64_PROFILE_CPU(type_name, parent_type_name, profile_) \
     DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false,             \
-                          riscv_cpu_supports_rv64,                        \
                           .profile = &(profile_))
 
 #define DEFINE_RISCV_CPU(type_name, parent_type_name, ...)  \
-    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, NULL, __VA_ARGS__)
+    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, __VA_ARGS__)
 
 #define DEFINE_RISCV32_CPU(type_name, parent_type_name, ...)  \
-    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, \
-                          riscv_cpu_supports_rv32, __VA_ARGS__)
+    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, __VA_ARGS__)
 
 #define DEFINE_RISCV64_CPU(type_name, parent_type_name, ...)  \
-    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, \
-                          riscv_cpu_supports_rv64, __VA_ARGS__)
+    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, __VA_ARGS__)
 
 #define DEFINE_RISCV128_CPU(type_name, parent_type_name, ...)  \
-    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false,  \
-                          riscv_cpu_supports_rv128, __VA_ARGS__)
+    DEFINE_RISCV_CPU_FULL(type_name, parent_type_name, false, __VA_ARGS__)
 
 static void riscv_cpu_instance_finalize(Object *obj)
 {

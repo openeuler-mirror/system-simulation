@@ -12,6 +12,8 @@
 #include "qemu/error-report.h"
 #include "qemu/guest-random.h"
 #include "qemu/target-info.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "qemu/units.h"
 
 #include "hw/core/boards.h"
@@ -788,6 +790,9 @@ static void tt_atlantis_machine_init(MachineState *machine)
 static void tt_atlantis_machine_class_init(ObjectClass *oc, const void *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(oc);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV64);
 
     mc->desc = "Tenstorrent Atlantis RISC-V SoC (Experimental)";
     mc->init = tt_atlantis_machine_init;
@@ -807,13 +812,11 @@ static const TypeInfo tt_atlantis_types[] = {
         .instance_size = sizeof(TTAtlantisSoCState),
         .instance_init = tt_atlantis_soc_init,
         .class_init = tt_atlantis_soc_class_init,
-        .is_available = target_riscv64,
     }, {
         .name       = MACHINE_TYPE_NAME("tt-atlantis"),
         .parent     = TYPE_MACHINE,
         .class_init = tt_atlantis_machine_class_init,
         .instance_size = sizeof(TTAtlantisState),
-        .is_available = target_riscv64,
     },
 };
 

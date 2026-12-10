@@ -21,6 +21,8 @@
 #include "qemu/osdep.h"
 #include "qemu/cutils.h"
 #include "qemu/target-info.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "hw/riscv/opentitan.h"
 #include "qapi/error.h"
 #include "qemu/error-report.h"
@@ -118,6 +120,9 @@ static void opentitan_machine_init(MachineState *machine)
 static void opentitan_machine_class_init(ObjectClass *oc, const void *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(oc);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV32);
 
     mc->desc = "RISC-V Board compatible with OpenTitan";
     mc->init = opentitan_machine_init;
@@ -333,13 +338,11 @@ static const TypeInfo open_titan_types[] = {
         .instance_size  = sizeof(LowRISCIbexSoCState),
         .instance_init  = lowrisc_ibex_soc_init,
         .class_init     = lowrisc_ibex_soc_class_init,
-        .is_available   = target_riscv32,
     }, {
         .name           = TYPE_OPENTITAN_MACHINE,
         .parent         = TYPE_MACHINE,
         .instance_size  = sizeof(OpenTitanState),
         .class_init     = opentitan_machine_class_init,
-        .is_available   = target_riscv32,
     }
 };
 

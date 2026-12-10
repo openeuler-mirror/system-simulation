@@ -31,6 +31,8 @@
 
 #include "qemu/osdep.h"
 #include "qemu/target-info.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "qapi/error.h"
 #include "system/address-spaces.h"
 #include "hw/core/boards.h"
@@ -158,7 +160,6 @@ static const TypeInfo xiangshan_kmh_soc_info = {
     .instance_size = sizeof(XiangshanKmhSoCState),
     .instance_init = xiangshan_kmh_soc_instance_init,
     .class_init = xiangshan_kmh_soc_class_init,
-    .is_available = target_riscv64,
 };
 
 static void xiangshan_kmh_soc_register_types(void)
@@ -203,6 +204,9 @@ static void xiangshan_kmh_machine_init(MachineState *machine)
 static void xiangshan_kmh_machine_class_init(ObjectClass *klass, const void *data)
 {
     MachineClass *mc = MACHINE_CLASS(klass);
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(klass);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV64);
     static const char *const valid_cpu_types[] = {
         TYPE_RISCV_CPU_XIANGSHAN_KMH,
         NULL
@@ -222,7 +226,6 @@ static const TypeInfo xiangshan_kmh_machine_info = {
     .parent = TYPE_MACHINE,
     .instance_size = sizeof(XiangshanKmhState),
     .class_init = xiangshan_kmh_machine_class_init,
-    .is_available = target_riscv64,
 };
 
 static void xiangshan_kmh_machine_register_types(void)

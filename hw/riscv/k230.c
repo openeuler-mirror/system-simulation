@@ -18,6 +18,8 @@
 #include "qemu/cutils.h"
 #include "qemu/error-report.h"
 #include "qemu/target-info.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "qapi/error.h"
 #include "system/device_tree.h"
 #include "system/system.h"
@@ -421,7 +423,6 @@ static const TypeInfo k230_soc_type_info = {
     .instance_size = sizeof(K230SoCState),
     .instance_init = k230_soc_init,
     .class_init = k230_soc_class_init,
-    .is_available = target_riscv64,
 };
 
 static void k230_soc_register_types(void)
@@ -546,6 +547,9 @@ static void k230_machine_instance_init(Object *obj)
 static void k230_machine_class_init(ObjectClass *oc, const void *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(oc);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV64);
 
     mc->desc = "RISC-V Board compatible with Kendryte K230 SDK";
     mc->init = k230_machine_init;
@@ -560,7 +564,6 @@ static const TypeInfo k230_machine_typeinfo = {
     .class_init = k230_machine_class_init,
     .instance_init = k230_machine_instance_init,
     .instance_size = sizeof(K230MachineState),
-    .is_available = target_riscv64,
 };
 
 static void k230_machine_init_register_types(void)

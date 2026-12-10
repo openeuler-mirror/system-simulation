@@ -231,6 +231,14 @@ SRST
     as -machine.
 ERST
 
+DEF("target", HAS_ARG, QEMU_OPTION_target,
+    "-target arch    select target architecture in combined qemu-system binary ('-target help' for list)\n",
+    QEMU_ARCH_ALL)
+SRST
+``-target arch``
+    Select target architecture in combined ``qemu-system`` binary.
+ERST
+
 DEF("cpu", HAS_ARG, QEMU_OPTION_cpu,
     "-cpu cpu        select CPU ('-cpu help' for list)\n", QEMU_ARCH_ALL)
 SRST

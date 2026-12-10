@@ -24,9 +24,14 @@
 #include "qemu/osdep.h"
 #include "qemu/base-arch-defs.h"
 #include "qemu/bitops.h"
+#include "qemu/target-info.h"
+#include "qemu/target-info-def.h"
 #include "qemu/target-info-qapi.h"
 
 bool qemu_arch_available(uint64_t arch_bitmask)
 {
+    if (target_combined_binary() && !target_info()) {
+        return true;
+    }
     return extract64(arch_bitmask, target_arch(), 1);
 }

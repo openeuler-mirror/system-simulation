@@ -4284,8 +4284,11 @@ endif
 
 traceable = []
 multi_target_libs = []
+multi_target_extra_objects = []
 multi_target_deps = []
 multi_target_crates = []
+multi_target_final_targets = []
+multi_target_has_hvf = false
 multi_target_supported_targets = [
   'aarch64-softmmu',
   'alpha-softmmu',
@@ -4304,7 +4307,7 @@ multi_target_supported_targets = [
   'or1k-softmmu',
   # 'ppc-softmmu',
   # 'ppc64-softmmu',
-  # 'riscv32-softmmu',
+  'riscv32-softmmu',
   'riscv64-softmmu',
   'rx-softmmu',
   # 's390x-softmmu',
@@ -4471,10 +4474,19 @@ foreach target : target_dirs
 
   if target.endswith('-softmmu')
     if target in multi_target_supported_targets
-      multi_target_libs += lib
+      if target == 'riscv32-softmmu' and 'riscv64-softmmu' in target_dirs
+        multi_target_extra_objects += lib.extract_objects(files('target-info-def.c'))
+        multi_target_extra_objects += objects
+      else
+        multi_target_libs += lib
+      endif
       multi_target_deps += arch_deps
       multi_target_deps += target_stubs
       multi_target_crates += main_rs
+      multi_target_final_targets += target
+      if 'CONFIG_HVF' in config_target
+        multi_target_has_hvf = true
+      endif
     endif
     execs = [{
       'name': 'qemu-system-' + target_name,
@@ -4563,9 +4575,50 @@ multi_target_objects = []
 foreach lib: multi_target_libs
   multi_target_objects += lib.extract_all_objects(recursive: true)
 endforeach
+multi_target_objects += multi_target_extra_objects
 
 multi_target_link_args = emulator_link_args
 multi_target_link_args += enable_modules ? ['@block.syms', '@qemu.syms'] : []
+
+if multi_target_final_targets.length() > 1
+  qemu_system_name = 'qemu-system'
+  if host_os == 'darwin'
+    qemu_system_name += '-unsigned'
+  endif
+  qemu_system_exe = executable(qemu_system_name,
+                               sources: [multi_target_crates,
+                                         files('system/main.c', 'system/target-info.c')],
+                               dependencies: multi_target_deps + [sdl],
+                               objects: multi_target_objects,
+                               link_depends: [block_syms, qemu_syms],
+                               link_args: multi_target_link_args,
+                               build_by_default: true,
+                               install: true)
+  if host_os == 'darwin'
+    icon = 'pc-bios/qemu.rsrc'
+    build_input = [qemu_system_exe, files(icon)]
+    install_input = [
+      get_option('bindir') / qemu_system_name,
+      meson.current_source_dir() / icon
+    ]
+    if multi_target_has_hvf
+      entitlements = 'accel/hvf/entitlements.plist'
+      build_input += files(entitlements)
+      install_input += meson.current_source_dir() / entitlements
+    endif
+    emulators += {'qemu-system': custom_target('qemu-system',
+                 input: build_input,
+                 output: 'qemu-system',
+                 build_by_default: true,
+                 command: [entitlement, '@OUTPUT@', '@INPUT@'])
+    }
+    meson.add_install_script(entitlement, '--install',
+                             get_option('bindir') / 'qemu-system',
+                             install_input)
+  else
+    emulators += {'qemu-system': qemu_system_exe}
+  endif
+endif
 
 if get_option('plugins')
   install_headers('include/plugins/qemu-plugin.h')

@@ -55,16 +55,57 @@ void target_info_qom_set_target(void)
     g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
 
     size_t num_found = g_slist_length(targets);
-    if (num_found != 1) {
-        error_setg(&error_fatal, num_found == 0 ?
-                                 "no target-info is available" :
-                                 "more than one target-info is available");
+    if (num_found == 1) {
+        target_info_ptr = TARGET_INFO_CLASS(targets->data)->target_info;
+        return;
     }
 
-    target_info_ptr = TARGET_INFO_CLASS(targets->data)->target_info;
+    if (target_combined_binary() && num_found > 1) {
+        return;
+    }
+
+    error_setg(&error_fatal, num_found == 0 ?
+                             "no target-info is available" :
+                             "more than one target-info is available");
 }
 
 void target_info_qom_set_target_info(const TargetInfo *ti)
 {
     target_info_ptr = ti;
+}
+
+const TargetInfo *target_info_qom_find_by_name(const char *name)
+{
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!strcmp(ti->target_name, name)) {
+            return ti;
+        }
+    }
+    return NULL;
+}
+
+bool target_info_qom_select_by_name(const char *name)
+{
+    const TargetInfo *ti = target_info_qom_find_by_name(name);
+
+    if (!ti) {
+        return false;
+    }
+    target_info_ptr = ti;
+    return true;
+}
+
+void target_info_qom_list_targets(void)
+{
+    g_autoptr(GSList) targets =
+        object_class_get_list_sorted(TYPE_TARGET_INFO, false);
+
+    printf("Supported targets are:\n");
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        printf("%s\n", ti->target_name);
+    }
 }

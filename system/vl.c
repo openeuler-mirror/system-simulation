@@ -844,8 +844,8 @@ static bool usb_parse(const char *cmdline, Error **errp)
 /***********************************************************/
 /* machine registration */
 
-static ObjectClass *find_machine(const char *name, GSList *machines,
-                                 bool creatable, Error **errp)
+static ObjectClass *find_machine_exact(const char *name, GSList *machines,
+                                       bool creatable, Error **errp)
 {
     GSList *el;
     g_autofree char *typename = NULL;
@@ -865,6 +865,102 @@ static ObjectClass *find_machine(const char *name, GSList *machines,
 
     typename = g_strdup_printf("%s" TYPE_MACHINE_SUFFIX, name);
     return aliased_class_resolve(TYPE_MACHINE, typename, errp);
+}
+
+static ObjectClass *find_machine(const char *name, GSList *machines,
+                                 bool creatable, Error **errp)
+{
+    Error *local_err = NULL;
+    ObjectClass *oc = find_machine_exact(name, machines, creatable, &local_err);
+
+    if (oc) {
+        return oc;
+    }
+
+    if (target_info()) {
+        g_autofree char *prefix = g_strdup_printf("%s-", target_name());
+        if (g_str_has_prefix(name, prefix) && name[strlen(prefix)] != '\0') {
+            error_free(local_err);
+            return find_machine_exact(name + strlen(prefix), machines,
+                                      creatable, errp);
+        }
+    }
+
+    error_propagate(errp, local_err);
+    return NULL;
+}
+
+static bool machine_matches_name_or_alias(ObjectClass *oc, const char *name)
+{
+    MachineClass *mc = MACHINE_CLASS(oc);
+    AliasedClass *alc = ALIASED_CLASS(oc);
+
+    if (!strcmp(mc->name, name)) {
+        return true;
+    }
+    if (alc->aliases) {
+        g_autofree char *typename =
+            g_strdup_printf("%s" TYPE_MACHINE_SUFFIX, name);
+        for (size_t i = 0; alc->aliases[i] != NULL; i++) {
+            if (!strcmp(alc->aliases[i], typename)) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+static bool select_target_from_machine(GSList *machines, const char *name,
+                                       Error **errp)
+{
+    g_autoptr(GSList) targets =
+        object_class_get_list_sorted(TYPE_TARGET_INFO, false);
+    const TargetInfo *matched = NULL;
+    unsigned count = 0;
+    bool found_machine = false;
+    g_autoptr(GString) hints = g_string_new(NULL);
+
+    for (GSList *mel = machines; mel; mel = mel->next) {
+        ObjectClass *oc = mel->data;
+        TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(oc);
+
+        if (!machine_matches_name_or_alias(oc, name)) {
+            continue;
+        }
+        found_machine = true;
+        for (GSList *el = targets; el; el = el->next) {
+            const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+            if (!tsc->targets ||
+                (tsc->targets & QEMU_ARCH_BIT(ti->target_arch))) {
+                matched = ti;
+                count++;
+                g_string_append_printf(hints, "  -target %s -machine %s\n",
+                                       ti->target_name, name);
+            }
+        }
+    }
+
+    if (!found_machine) {
+        error_setg(errp, "unsupported machine type: \"%s\"", name);
+        return false;
+    }
+
+    if (count == 1) {
+        target_info_qom_set_target_info(matched);
+        module_allow_arch(matched->target_name);
+        return true;
+    }
+
+    if (count == 0) {
+        error_setg(errp, "machine '%s' has no compatible target in this binary",
+                   name);
+    } else {
+        error_setg(errp, "machine '%s' is ambiguous across multiple targets",
+                   name);
+        error_append_hint(errp, "Specify a target explicitly:\n%s",
+                          hints->str);
+    }
+    return false;
 }
 
 static MachineClass *find_default_machine(GSList *machines)
@@ -1700,6 +1796,19 @@ static MachineClass *select_machine(QDict *qdict, Error **errp)
     const char *machine_type = qdict_get_try_str(qdict, "type");
     g_autoptr(GSList) machines = object_class_get_list(TYPE_MACHINE, false);
     MachineClass *machine_class = NULL;
+
+    if (target_combined_binary() && !target_info()) {
+        if (!machine_type) {
+            error_setg(errp, "No target or machine specified");
+            error_append_hint(errp,
+                              "Use -target <arch> or -machine <arch>-<machine> "
+                              "(see -target help / -machine help)\n");
+            return NULL;
+        }
+        if (!select_target_from_machine(machines, machine_type, errp)) {
+            return NULL;
+        }
+    }
 
     if (machine_type) {
         machine_class = MACHINE_CLASS(
@@ -2670,6 +2779,19 @@ static void qemu_process_help_options(void)
      * to say '-cpu help -machine something'.
      */
     if (cpu_option && is_help_option(cpu_option)) {
+        if (target_combined_binary() && !target_info()) {
+            const char *mtype = qdict_get_try_str(machine_opts_dict, "type");
+            if (!mtype) {
+                error_report("-cpu help requires -target <arch> or "
+                             "-machine <arch>-<machine> in combined binary");
+                exit(EXIT_FAILURE);
+            }
+            g_autoptr(GSList) machines =
+                object_class_get_list(TYPE_MACHINE, false);
+            if (!select_target_from_machine(machines, mtype, &error_fatal)) {
+                exit(EXIT_FAILURE);
+            }
+        }
         list_cpus();
         exit(0);
     }
@@ -2878,6 +3000,63 @@ void qmp_x_exit_preconfig(Error **errp)
     }
 }
 
+static void early_select_target(int argc, char **argv)
+{
+    const char *target_arg = NULL;
+    const char *machine_arg = NULL;
+
+    for (int i = 1; i < argc; i++) {
+        if ((!strcmp(argv[i], "-target") || !strcmp(argv[i], "--target")) &&
+            i + 1 < argc) {
+            target_arg = argv[++i];
+        } else if ((!strcmp(argv[i], "-M") || !strcmp(argv[i], "-machine") ||
+                    !strcmp(argv[i], "--machine")) && i + 1 < argc) {
+            machine_arg = argv[++i];
+        }
+    }
+
+    if (target_arg) {
+        if (is_help_option(target_arg)) {
+            target_info_qom_list_targets();
+            exit(EXIT_SUCCESS);
+        }
+        if (!target_info_qom_select_by_name(target_arg)) {
+            error_report("unsupported target '%s' (use -target help to list)",
+                         target_arg);
+            exit(EXIT_FAILURE);
+        }
+        return;
+    }
+
+    if (!target_combined_binary()) {
+        return;
+    }
+
+    if (argv[0]) {
+        g_autofree char *base = g_path_get_basename(argv[0]);
+        if (g_str_has_prefix(base, "qemu-system-")) {
+            const char *suffix = base + strlen("qemu-system-");
+            if (target_info_qom_select_by_name(suffix)) {
+                return;
+            }
+        }
+    }
+
+    if (machine_arg) {
+        const char *m = machine_arg;
+        if (g_str_has_prefix(m, "type=")) {
+            m += strlen("type=");
+        }
+        const char *comma = strchr(m, ',');
+        g_autofree char *mtype = comma ? g_strndup(m, comma - m) : g_strdup(m);
+        const char *dash = strchr(mtype, '-');
+        if (dash && dash != mtype) {
+            g_autofree char *prefix = g_strndup(mtype, dash - mtype);
+            target_info_qom_select_by_name(prefix);
+        }
+    }
+}
+
 void qemu_init(int argc, char **argv)
 {
     QemuOpts *icount_opts = NULL, *accel_opts = NULL;
@@ -2928,10 +3107,15 @@ void qemu_init(int argc, char **argv)
     os_setup_limits();
 
     module_call_init(MODULE_INIT_TARGET_INFO);
-    target_info_qom_set_target();
+    early_select_target(argc, argv);
+    if (!target_info()) {
+        target_info_qom_set_target();
+    }
 
     module_init_info(qemu_modinfo);
-    module_allow_arch(target_name());
+    if (target_info()) {
+        module_allow_arch(target_name());
+    }
 
     qemu_init_subsystems();
 
@@ -3448,6 +3632,8 @@ void qemu_init(int argc, char **argv)
                 break;
             case QEMU_OPTION_enable_kvm:
                 qdict_put_str(machine_opts_dict, "accel", "kvm");
+                break;
+            case QEMU_OPTION_target:
                 break;
             case QEMU_OPTION_M:
             case QEMU_OPTION_machine:

@@ -50,6 +50,9 @@ bool target_heterogeneous(void)
 
 bool target_base_arm(void)
 {
+    if (!target_info()) {
+        return false;
+    }
     switch (target_arch()) {
     case SYS_EMU_TARGET_ARM:
     case SYS_EMU_TARGET_AARCH64:
@@ -61,31 +64,34 @@ bool target_base_arm(void)
 
 bool target_arm(void)
 {
-    return target_arch() == SYS_EMU_TARGET_ARM;
+    return target_info() && target_arch() == SYS_EMU_TARGET_ARM;
 }
 
 bool target_aarch64(void)
 {
-    return target_arch() == SYS_EMU_TARGET_AARCH64;
+    return target_info() && target_arch() == SYS_EMU_TARGET_AARCH64;
 }
 
 bool target_m68k(void)
 {
-    return target_arch() == SYS_EMU_TARGET_M68K;
+    return target_info() && target_arch() == SYS_EMU_TARGET_M68K;
 }
 
 bool target_hexagon(void)
 {
-    return target_arch() == SYS_EMU_TARGET_HEXAGON;
+    return target_info() && target_arch() == SYS_EMU_TARGET_HEXAGON;
 }
 
 bool target_or1k(void)
 {
-    return target_arch() == SYS_EMU_TARGET_OR1K;
+    return target_info() && target_arch() == SYS_EMU_TARGET_OR1K;
 }
 
 bool target_base_ppc(void)
 {
+    if (!target_info()) {
+        return false;
+    }
     switch (target_arch()) {
     case SYS_EMU_TARGET_PPC:
     case SYS_EMU_TARGET_PPC64:
@@ -97,21 +103,24 @@ bool target_base_ppc(void)
 
 bool target_ppc(void)
 {
-    return target_arch() == SYS_EMU_TARGET_PPC;
+    return target_info() && target_arch() == SYS_EMU_TARGET_PPC;
 }
 
 bool target_ppc64(void)
 {
-    return target_arch() == SYS_EMU_TARGET_PPC64;
+    return target_info() && target_arch() == SYS_EMU_TARGET_PPC64;
 }
 
 bool target_s390x(void)
 {
-    return target_arch() == SYS_EMU_TARGET_S390X;
+    return target_info() && target_arch() == SYS_EMU_TARGET_S390X;
 }
 
 bool target_base_riscv(void)
 {
+    if (!target_info()) {
+        return false;
+    }
     switch (target_arch()) {
     case SYS_EMU_TARGET_RISCV32:
     case SYS_EMU_TARGET_RISCV64:
@@ -123,10 +132,10 @@ bool target_base_riscv(void)
 
 bool target_riscv32(void)
 {
-    return target_arch() == SYS_EMU_TARGET_RISCV32;
+    return target_info() && target_arch() == SYS_EMU_TARGET_RISCV32;
 }
 
 bool target_riscv64(void)
 {
-    return target_arch() == SYS_EMU_TARGET_RISCV64;
+    return target_info() && target_arch() == SYS_EMU_TARGET_RISCV64;
 }

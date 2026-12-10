@@ -43,6 +43,13 @@ const char *target_cpu_type(void);
 bool target_big_endian(void);
 
 /**
+ * target_combined_binary:
+ *
+ * Returns: %true if this is the combined multi-target qemu-system binary.
+ */
+bool target_combined_binary(void);
+
+/**
  * target_heterogeneous:
  *
  * Returns true if current binary has support for running several target

@@ -43,3 +43,8 @@ bool kvm_riscv_has_mp_state(void)
     g_assert_not_reached();
 }
 
+int kvm_riscv_check_timer_frequency(RISCVCPU *cpu)
+{
+    g_assert_not_reached();
+}
+

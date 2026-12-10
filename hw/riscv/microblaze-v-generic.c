@@ -16,6 +16,8 @@
 #include "qemu/osdep.h"
 #include "qemu/units.h"
 #include "qemu/target-info.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "qapi/error.h"
 #include "target/riscv/cpu.h"
 #include "hw/core/sysbus.h"
@@ -179,6 +181,10 @@ static void mb_v_generic_init(MachineState *machine)
 
 static void mb_v_generic_machine_init(MachineClass *mc)
 {
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(mc);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV32) |
+        QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV64);
     mc->desc = "AMD Microblaze-V generic platform";
     mc->init = mb_v_generic_init;
     mc->min_cpus = 1;

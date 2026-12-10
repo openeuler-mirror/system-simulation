@@ -1530,6 +1530,7 @@ static void riscv_cpu_init(Object *obj)
     env->misa_mxl = mcc->def->misa_mxl_max;
 
 #ifndef CONFIG_USER_ONLY
+    mcc->def->irq_local_guest_max = target_riscv32() ? 31 : 63;
     qdev_init_gpio_in(DEVICE(obj), riscv_cpu_set_irq,
                       IRQ_LOCAL_MAX + mcc->def->irq_local_guest_max);
     if (mcc->def->num_triggers) {
@@ -3246,7 +3247,7 @@ static void riscv_cpu_class_base_init(ObjectClass *c, const void *data)
      *
      * This value does not vary between CPU types.
      */
-    mcc->def->irq_local_guest_max = target_long_bits() - 1;
+    mcc->def->irq_local_guest_max = target_riscv32() ? 31 : 63;
 #endif
 
     if (data) {

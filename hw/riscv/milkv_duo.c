@@ -7,6 +7,8 @@
 
 #include "qemu/osdep.h"
 #include "qemu/units.h"
+#include "qemu/base-arch-defs.h"
+#include "qom/object_interfaces.h"
 #include "qapi/error.h"
 #include "hw/core/boards.h"
 #include "hw/riscv/cv1800b.h"
@@ -92,6 +94,9 @@ static void milkv_duo_init(MachineState *machine)
 static void milkv_duo_machine_class_init(ObjectClass *oc, const void *data)
 {
     MachineClass *mc = MACHINE_CLASS(oc);
+    TargetSpecificClass *tsc = TARGET_SPECIFIC_CLASS(oc);
+
+    tsc->targets = QEMU_ARCH_BIT(SYS_EMU_TARGET_RISCV64);
     static const char *const valid_cpu_types[] = {
         TYPE_RISCV_CPU_THEAD_C906,
         NULL

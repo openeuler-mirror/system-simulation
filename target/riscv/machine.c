@@ -372,8 +372,8 @@ static const VMStateDescription vmstate_sdext = {
     .fields = (const VMStateField[]) {
         VMSTATE_BOOL(env.debug_mode, RISCVCPU),
         VMSTATE_UINT32(env.dcsr, RISCVCPU),
-        VMSTATE_UINTTL(env.dpc, RISCVCPU),
-        VMSTATE_UINTTL_ARRAY(env.dscratch, RISCVCPU, 2),
+        VMSTATE_UINT64(env.dpc, RISCVCPU),
+        VMSTATE_UINT64_ARRAY(env.dscratch, RISCVCPU, 2),
         VMSTATE_END_OF_LIST()
     }
 };

@@ -280,7 +280,7 @@ static void riscv_cpu_exec_enter(CPUState *cs)
 {
     RISCVCPU *cpu = RISCV_CPU(cs);
     CPURISCVState *env = &cpu->env;
-    target_ulong pc = env->dpc;
+    uint64_t pc = env->dpc;
 
     if (!cpu->cfg.ext_sdext || !env->debug_mode) {
         return;

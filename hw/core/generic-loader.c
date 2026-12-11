@@ -95,6 +95,10 @@ static void generic_loader_realize(DeviceState *dev, Error **errp)
             error_setg(errp, "Specifying force-raw is not supported when "
                        "loading memory values");
             return;
+        } else if (s->set_pc_opt != ON_OFF_AUTO_AUTO) {
+            error_setg(errp, "Specifying set-pc is not supported when "
+                       "loading memory values");
+            return;
         } else if (!s->data_len) {
             /* We can't check for !data here as a value of 0 is still valid. */
             error_setg(errp, "Both data and data-len must be specified");
@@ -110,10 +114,18 @@ static void generic_loader_realize(DeviceState *dev, Error **errp)
                        "image");
             return;
         }
-        /* The user specified a file, only set the PC if they also specified
-         * a CPU to use.
+        /*
+         * When loading a file, default to setting the PC if a CPU was
+         * specified, unless the user explicitly passed set-pc=off.
          */
-        if (s->cpu_num != CPU_NONE) {
+        if (s->set_pc_opt == ON_OFF_AUTO_ON) {
+            if (s->cpu_num == CPU_NONE) {
+                error_setg(errp, "cpu-num must be specified when set-pc is on");
+                return;
+            }
+            s->set_pc = true;
+        } else if (s->set_pc_opt == ON_OFF_AUTO_AUTO &&
+                   s->cpu_num != CPU_NONE) {
             s->set_pc = true;
         }
     } else if (s->addr) {
@@ -125,6 +137,9 @@ static void generic_loader_realize(DeviceState *dev, Error **errp)
         } else if (s->cpu_num == CPU_NONE) {
             error_setg(errp, "cpu_num must be specified when setting a "
                        "program counter");
+            return;
+        } else if (s->set_pc_opt == ON_OFF_AUTO_OFF) {
+            error_setg(errp, "set-pc=off requires specifying a file");
             return;
         }
         s->set_pc = true;
@@ -198,6 +213,8 @@ static const Property generic_loader_props[] = {
     DEFINE_PROP_BOOL("data-be", GenericLoaderState, data_be, false),
     DEFINE_PROP_UINT32("cpu-num", GenericLoaderState, cpu_num, CPU_NONE),
     DEFINE_PROP_BOOL("force-raw", GenericLoaderState, force_raw, false),
+    DEFINE_PROP_ON_OFF_AUTO("set-pc", GenericLoaderState, set_pc_opt,
+                            ON_OFF_AUTO_AUTO),
     DEFINE_PROP_STRING("file", GenericLoaderState, file),
 };
 

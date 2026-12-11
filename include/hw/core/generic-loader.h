@@ -20,6 +20,7 @@
 
 #include "elf.h"
 #include "hw/core/qdev.h"
+#include "qapi/qapi-types-common.h"
 #include "qom/object.h"
 
 struct GenericLoaderState {
@@ -39,6 +40,7 @@ struct GenericLoaderState {
     bool force_raw;
     bool data_be;
     bool set_pc;
+    OnOffAuto set_pc_opt;
 };
 
 #define TYPE_GENERIC_LOADER "loader"

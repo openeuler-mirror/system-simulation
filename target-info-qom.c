@@ -36,6 +36,7 @@ static const TypeInfo target_info_parent_type = {
 DEFINE_TARGET_INFO_TYPE(target_info_parent_type)
 
 static const TargetInfo *target_info_ptr;
+static uint64_t target_selected_mask;
 
 const TargetInfo *target_info(void)
 {
@@ -44,10 +45,13 @@ const TargetInfo *target_info(void)
 
 uint64_t target_mask_selected(void)
 {
-    if (!target_info_ptr) {
-        return QEMU_ARCH_ALL;
+    if (target_info_ptr) {
+        return QEMU_ARCH_BIT(target_info_ptr->target_arch);
     }
-    return QEMU_ARCH_BIT(target_info_ptr->target_arch);
+    if (target_selected_mask) {
+        return target_selected_mask;
+    }
+    return QEMU_ARCH_ALL;
 }
 
 void target_info_qom_set_target(void)
@@ -57,6 +61,7 @@ void target_info_qom_set_target(void)
     size_t num_found = g_slist_length(targets);
     if (num_found == 1) {
         target_info_ptr = TARGET_INFO_CLASS(targets->data)->target_info;
+        target_selected_mask = QEMU_ARCH_BIT(target_info_ptr->target_arch);
         return;
     }
 
@@ -72,6 +77,13 @@ void target_info_qom_set_target(void)
 void target_info_qom_set_target_info(const TargetInfo *ti)
 {
     target_info_ptr = ti;
+    target_selected_mask = ti ? QEMU_ARCH_BIT(ti->target_arch) : 0;
+}
+
+void target_info_qom_select_mask(uint64_t mask)
+{
+    target_info_ptr = NULL;
+    target_selected_mask = mask;
 }
 
 const TargetInfo *target_info_qom_find_by_name(const char *name)
@@ -94,7 +106,7 @@ bool target_info_qom_select_by_name(const char *name)
     if (!ti) {
         return false;
     }
-    target_info_ptr = ti;
+    target_info_qom_set_target_info(ti);
     return true;
 }
 

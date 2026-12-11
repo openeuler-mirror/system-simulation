@@ -837,7 +837,7 @@ static inline RISCVMXL cpu_recompute_xl(CPURISCVState *env)
 static inline RISCVMXL cpu_address_xl(CPURISCVState *env)
 {
 #ifndef CONFIG_USER_ONLY
-    if (target_riscv64()) {
+    if (env->misa_mxl != MXL_RV32) {
         privilege_mode_t mode = cpu_address_mode(env);
         return cpu_get_xl(env, mode);
     }

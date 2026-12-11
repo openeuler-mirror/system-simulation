@@ -9,7 +9,9 @@
 
 #include "qemu/osdep.h"
 #include "qemu/accel.h"
+#include "qemu/base-arch-defs.h"
 #include "qemu/target-info.h"
+#include "qemu/target-info-qom.h"
 #include "accel/accel-ops.h"
 #include "accel/accel-cpu.h"
 #include "accel/accel-cpu-ops.h"
@@ -43,24 +45,43 @@ static void accel_init_cpu_int_aux(ObjectClass *klass, void *opaque)
     }
 }
 
-/* initialize the arch-specific accel CpuClass interfaces */
-static void accel_init_cpu_interfaces(AccelClass *ac)
+static void accel_init_cpu_interface_for_type(const char *ac_name,
+                                              const char *cpu_resolving_type)
 {
-    const char *ac_name; /* AccelClass name */
-    char *acc_name;      /* AccelCPUClass name */
-    ObjectClass *acc;    /* AccelCPUClass */
-    const char *cpu_resolving_type = target_cpu_type();
-
-    ac_name = object_class_get_name(OBJECT_CLASS(ac));
-    g_assert(ac_name != NULL);
-
-    acc_name = g_strdup_printf("%s-%s", ac_name, cpu_resolving_type);
-    acc = object_class_by_name(acc_name);
-    g_free(acc_name);
+    g_autofree char *acc_name = g_strdup_printf("%s-%s", ac_name,
+                                                cpu_resolving_type);
+    ObjectClass *acc = object_class_by_name(acc_name);
 
     if (acc) {
         object_class_foreach(accel_init_cpu_int_aux,
                              cpu_resolving_type, false, acc);
+    }
+}
+
+/* initialize the arch-specific accel CpuClass interfaces */
+static void accel_init_cpu_interfaces(AccelClass *ac)
+{
+    const char *ac_name = object_class_get_name(OBJECT_CLASS(ac));
+
+    g_assert(ac_name != NULL);
+
+    if (target_info()) {
+        accel_init_cpu_interface_for_type(ac_name, target_cpu_type());
+        return;
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+    g_autoptr(GHashTable) seen = g_hash_table_new(g_str_hash, g_str_equal);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        if (g_hash_table_add(seen, (gpointer)ti->cpu_type)) {
+            accel_init_cpu_interface_for_type(ac_name, ti->cpu_type);
+        }
     }
 }
 

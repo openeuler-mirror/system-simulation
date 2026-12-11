@@ -36,7 +36,9 @@
 #include "qapi/qapi-types-common.h"
 #include "qapi/qapi-builtin-visit.h"
 #include "qemu/units.h"
+#include "qemu/base-arch-defs.h"
 #include "qemu/target-info.h"
+#include "qemu/target-info-qom.h"
 #ifndef CONFIG_USER_ONLY
 #include "hw/core/boards.h"
 #include "exec/tb-flush.h"
@@ -102,14 +104,58 @@ static void tcg_vm_change_state(void *opaque, bool running, RunState state)
 }
 #endif
 
+#ifndef CONFIG_USER_ONLY
+static bool tcg_selected_targets_mttcg_supported(void)
+{
+    if (target_info()) {
+        CPUClass *cc = CPU_CLASS(object_class_by_name(target_cpu_type()));
+        return cc->tcg_ops->mttcg_supported;
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+    bool supported = true;
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        CPUClass *cc = CPU_CLASS(object_class_by_name(ti->cpu_type));
+        supported &= cc->tcg_ops->mttcg_supported;
+    }
+    return supported;
+}
+
+static void tcg_init_selected_cpu_ops(void)
+{
+    if (target_info()) {
+        CPUClass *cc = CPU_CLASS(object_class_by_name(target_cpu_type()));
+        tcg_init_cpu_ops(cc->tcg_ops);
+        return;
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        CPUClass *cc = CPU_CLASS(object_class_by_name(ti->cpu_type));
+        tcg_init_cpu_ops(cc->tcg_ops);
+    }
+}
+#endif
+
 static int tcg_init_machine(AccelState *as, MachineState *ms)
 {
     TCGState *s = TCG_STATE(as);
     unsigned max_threads = 1;
 
 #ifndef CONFIG_USER_ONLY
-    CPUClass *cc = CPU_CLASS(object_class_by_name(target_cpu_type()));
-    bool mttcg_supported = cc->tcg_ops->mttcg_supported;
+    bool mttcg_supported = tcg_selected_targets_mttcg_supported();
 
     switch (s->mttcg_enabled) {
     case ON_OFF_AUTO_AUTO:
@@ -167,6 +213,14 @@ static int tcg_init_machine(AccelState *as, MachineState *ms)
     page_init();
     tb_htable_init();
     tcg_init(s->tb_size * MiB, s->splitwx_enabled, max_threads);
+
+#ifndef CONFIG_USER_ONLY
+    /*
+     * Register TCG globals for all selected target architectures into
+     * tcg_init_ctx before any vCPU or RR thread clones it.
+     */
+    tcg_init_selected_cpu_ops();
+#endif
 
 #if defined(CONFIG_SOFTMMU)
     /*

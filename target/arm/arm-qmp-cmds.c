@@ -223,7 +223,7 @@ CpuDefinitionInfoList *qmp_query_arm_cpu_definitions(Error **errp)
     CpuDefinitionInfoList *cpu_list = NULL;
     GSList *list;
 
-    list = object_class_get_list(target_cpu_type(), false);
+    list = object_class_get_list(TYPE_ARM_CPU, false);
     g_slist_foreach(list, arm_cpu_add_definition, &cpu_list);
     g_slist_free(list);
 

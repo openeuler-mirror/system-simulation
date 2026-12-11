@@ -27,6 +27,7 @@ OBJECT_DECLARE_TYPE(TargetInfoQom, TargetInfoQomClass, TARGET_INFO)
 
 void target_info_qom_set_target(void);
 void target_info_qom_set_target_info(const TargetInfo *ti);
+void target_info_qom_select_mask(uint64_t mask);
 const TargetInfo *target_info_qom_find_by_name(const char *name);
 bool target_info_qom_select_by_name(const char *name);
 void target_info_qom_list_targets(void);

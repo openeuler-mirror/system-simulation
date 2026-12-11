@@ -35,6 +35,7 @@
 #include "hw/s390x/storage-keys.h"
 #include "qom/object_interfaces.h"
 #include "qemu/target-info-def.h"
+#include "qemu/target-info-qom.h"
 #include "qemu/base-arch-defs.h"
 
 /*
@@ -60,6 +61,27 @@ AcceleratorInfo *qmp_query_accelerators(Error **errp)
     return info;
 }
 
+static SysEmuTarget cpu_target_arch(CPUState *cpu)
+{
+    if (target_info()) {
+        return target_arch();
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        if (object_dynamic_cast(OBJECT(cpu), ti->cpu_type)) {
+            return ti->target_arch;
+        }
+    }
+    g_assert_not_reached();
+}
+
 /*
  * fast means: we NEVER interrupt vCPU threads to retrieve
  * information from KVM.
@@ -69,7 +91,6 @@ CpuInfoFastList *qmp_query_cpus_fast(Error **errp)
     MachineState *ms = MACHINE(qdev_get_machine());
     MachineClass *mc = MACHINE_GET_CLASS(ms);
     CpuInfoFastList *head = NULL, **tail = &head;
-    SysEmuTarget target = target_arch();
     CPUState *cpu;
 
     CPU_FOREACH(cpu) {
@@ -87,7 +108,7 @@ CpuInfoFastList *qmp_query_cpus_fast(Error **errp)
             value->props = props;
         }
 
-        value->target = target;
+        value->target = cpu_target_arch(cpu);
         if (cpu->cc->query_cpu_fast) {
             cpu->cc->query_cpu_fast(cpu, value);
         }
@@ -98,9 +119,10 @@ CpuInfoFastList *qmp_query_cpus_fast(Error **errp)
     return head;
 }
 
-CpuDefinitionInfoList *qmp_query_cpu_definitions(Error **errp)
+static CpuDefinitionInfoList *
+query_cpu_definitions_for_arch(SysEmuTarget arch, Error **errp)
 {
-    switch (target_arch()) {
+    switch (arch) {
     case SYS_EMU_TARGET_AARCH64:
     case SYS_EMU_TARGET_ARM:
         return qmp_query_arm_cpu_definitions(errp);
@@ -129,12 +151,54 @@ CpuDefinitionInfoList *qmp_query_cpu_definitions(Error **errp)
     }
 }
 
-CpuModelExpansionInfo *
-qmp_query_cpu_model_expansion(CpuModelExpansionType type,
-                              CpuModelInfo *model,
-                              Error **errp)
+CpuDefinitionInfoList *qmp_query_cpu_definitions(Error **errp)
 {
-    switch (target_arch()) {
+    if (target_info()) {
+        return query_cpu_definitions_for_arch(target_arch(), errp);
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+    g_autoptr(GHashTable) seen = g_hash_table_new(g_str_hash, g_str_equal);
+    CpuDefinitionInfoList *head = NULL;
+    CpuDefinitionInfoList **tail = &head;
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        Error *local_err = NULL;
+        CpuDefinitionInfoList *sub;
+
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        if (!g_hash_table_add(seen, (gpointer)ti->cpu_type)) {
+            continue;
+        }
+        sub = query_cpu_definitions_for_arch(ti->target_arch, &local_err);
+        if (local_err) {
+            error_free(local_err);
+            continue;
+        }
+        *tail = sub;
+        while (*tail) {
+            tail = &(*tail)->next;
+        }
+    }
+
+    if (!head) {
+        error_setg(errp,
+                   "CPU model definitions are not supported on this target");
+    }
+    return head;
+}
+
+static CpuModelExpansionInfo *
+query_cpu_model_expansion_for_arch(SysEmuTarget arch,
+                                   CpuModelExpansionType type,
+                                   CpuModelInfo *model,
+                                   Error **errp)
+{
+    switch (arch) {
     case SYS_EMU_TARGET_AARCH64:
     case SYS_EMU_TARGET_ARM:
         return qmp_query_arm_cpu_model_expansion(type, model, errp);
@@ -153,6 +217,44 @@ qmp_query_cpu_model_expansion(CpuModelExpansionType type,
                    "CPU model expansion is not supported on this target");
         return NULL;
     }
+}
+
+CpuModelExpansionInfo *
+qmp_query_cpu_model_expansion(CpuModelExpansionType type,
+                              CpuModelInfo *model,
+                              Error **errp)
+{
+    if (target_info()) {
+        return query_cpu_model_expansion_for_arch(target_arch(), type, model,
+                                                  errp);
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+    g_autoptr(GHashTable) seen = g_hash_table_new(g_str_hash, g_str_equal);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        Error *local_err = NULL;
+        CpuModelExpansionInfo *info;
+
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        if (!g_hash_table_add(seen, (gpointer)ti->cpu_type)) {
+            continue;
+        }
+        info = query_cpu_model_expansion_for_arch(ti->target_arch, type, model,
+                                                  &local_err);
+        if (info) {
+            return info;
+        }
+        error_free(local_err);
+    }
+
+    error_setg(errp, "The CPU type '%s' is not a recognized CPU type",
+               model->name);
+    return NULL;
 }
 
 MachineInfoList *qmp_query_machines(bool has_compat_props, bool compat_props,
@@ -180,7 +282,8 @@ MachineInfoList *qmp_query_machines(bool has_compat_props, bool compat_props,
          * based on what is creatable, otherwise report
          * everything that is registered
          */
-        if (target_info() && !target_specific_class_creatable(oc)) {
+        if ((target_info() || target_heterogeneous()) &&
+            !target_specific_class_creatable(oc)) {
             continue;
         }
 
@@ -271,8 +374,15 @@ CurrentMachineParams *qmp_query_current_machine(Error **errp)
 
 QemuTargetInfo *qmp_query_target(Error **errp)
 {
-    QemuTargetInfo *info = g_malloc0(sizeof(*info));
+    QemuTargetInfo *info;
 
+    if (!target_info()) {
+        error_setg(errp,
+                   "Target is heterogeneous; use query-cpus-fast for per-CPU targets");
+        return NULL;
+    }
+
+    info = g_malloc0(sizeof(*info));
     info->arch = target_arch();
 
     return info;

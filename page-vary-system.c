@@ -19,6 +19,7 @@
 
 #include "qemu/osdep.h"
 #include "exec/page-vary.h"
+#include "exec/target_page.h"
 #include "exec/tlb-flags.h"
 #include "qemu/target-info-def.h"
 
@@ -27,7 +28,8 @@ QEMU_BUILD_BUG_ON(TLB_FLAGS_MASK & ((1u < TARGET_PAGE_BITS_MIN) - 1));
 int migration_legacy_page_bits(void)
 {
     const TargetInfo *ti = target_info();
+    int bits = ti ? ti->page_bits_init : qemu_target_page_bits();
 
-    assert(ti->page_bits_init >= TARGET_PAGE_BITS_MIN);
-    return ti->page_bits_init;
+    assert(bits >= TARGET_PAGE_BITS_MIN);
+    return bits;
 }

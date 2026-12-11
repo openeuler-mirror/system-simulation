@@ -928,6 +928,29 @@ static bool select_target_from_machine(GSList *machines, const char *name,
             continue;
         }
         found_machine = true;
+        if (tsc->require_all_targets && tsc->targets) {
+            uint64_t avail_mask = 0;
+            for (GSList *el = targets; el; el = el->next) {
+                const TargetInfo *ti =
+                    TARGET_INFO_CLASS(el->data)->target_info;
+                avail_mask |= QEMU_ARCH_BIT(ti->target_arch);
+            }
+            if ((tsc->targets & avail_mask) != tsc->targets) {
+                error_setg(errp,
+                           "machine '%s' requires targets not built into "
+                           "this binary", name);
+                return false;
+            }
+            target_info_qom_select_mask(tsc->targets);
+            for (GSList *el = targets; el; el = el->next) {
+                const TargetInfo *ti =
+                    TARGET_INFO_CLASS(el->data)->target_info;
+                if (tsc->targets & QEMU_ARCH_BIT(ti->target_arch)) {
+                    module_allow_arch(ti->target_name);
+                }
+            }
+            return true;
+        }
         for (GSList *el = targets; el; el = el->next) {
             const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
             if (!tsc->targets ||
@@ -1672,7 +1695,8 @@ static void machine_help_func(const QDict *qdict)
          * based on what is creatable, otherwise report
          * everything that is registered
          */
-        if (target_info() && !target_specific_class_creatable(oc)) {
+        if ((target_info() || target_heterogeneous()) &&
+            !target_specific_class_creatable(oc)) {
             continue;
         }
 
@@ -1797,7 +1821,7 @@ static MachineClass *select_machine(QDict *qdict, Error **errp)
     g_autoptr(GSList) machines = object_class_get_list(TYPE_MACHINE, false);
     MachineClass *machine_class = NULL;
 
-    if (target_combined_binary() && !target_info()) {
+    if (target_combined_binary() && !target_info() && !target_heterogeneous()) {
         if (!machine_type) {
             error_setg(errp, "No target or machine specified");
             error_append_hint(errp,
@@ -2779,7 +2803,8 @@ static void qemu_process_help_options(void)
      * to say '-cpu help -machine something'.
      */
     if (cpu_option && is_help_option(cpu_option)) {
-        if (target_combined_binary() && !target_info()) {
+        if (target_combined_binary() && !target_info() &&
+            !target_heterogeneous()) {
             const char *mtype = qdict_get_try_str(machine_opts_dict, "type");
             if (!mtype) {
                 error_report("-cpu help requires -target <arch> or "

@@ -288,7 +288,15 @@ bool target_specific_class_creatable(ObjectClass *oc)
         (TargetSpecificClass *)object_class_dynamic_cast(
             oc, TYPE_TARGET_SPECIFIC);
 
-    return !tsc || !tsc->targets || (tsc->targets & target_mask_selected());
+    if (!tsc || !tsc->targets) {
+        return true;
+    }
+
+    if (tsc->require_all_targets) {
+        return (tsc->targets & target_mask_selected()) == tsc->targets;
+    }
+
+    return (tsc->targets & target_mask_selected()) != 0;
 }
 
 

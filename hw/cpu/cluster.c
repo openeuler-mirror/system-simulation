@@ -23,6 +23,7 @@
 #include "hw/core/cpu.h"
 #include "hw/cpu/cluster.h"
 #include "hw/core/qdev-properties.h"
+#include "exec/translation-block.h"
 #include "qapi/error.h"
 
 static const Property cpu_cluster_properties[] = {
@@ -41,6 +42,8 @@ static int add_cpu_to_cluster(Object *obj, void *opaque)
 
     if (cpu) {
         cpu->cluster_index = cbdata->cluster->cluster_id;
+        cpu->tcg_cflags = (cpu->tcg_cflags & ~CF_CLUSTER_MASK) |
+            ((uint32_t)cpu->cluster_index << CF_CLUSTER_SHIFT);
         cbdata->cpu_count++;
     }
     return 0;

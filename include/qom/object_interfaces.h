@@ -207,7 +207,12 @@ struct TargetSpecificClass {
      * or set to a bitmask of QEMU_ARCH_nnn constants to limit what
      * targets it can be created under.
      */
-    int targets;
+    uint64_t targets;
+    /*
+     * When true, all targets set in @targets must be selected simultaneously
+     * (used by heterogeneous multi-target machines).
+     */
+    bool require_all_targets;
 };
 
 

@@ -475,7 +475,11 @@ void HELPER(sev)(CPUARMState *env)
     BQL_LOCK_GUARD();
 
     CPU_FOREACH(cs) {
-        ARMCPU *target_cpu = ARM_CPU(cs);
+        ARMCPU *target_cpu = (ARMCPU *)object_dynamic_cast(OBJECT(cs),
+                                                           TYPE_ARM_CPU);
+        if (!target_cpu) {
+            continue;
+        }
         target_cpu->env.event_register = true;
         if (cs != self) {
             qemu_cpu_kick(cs);

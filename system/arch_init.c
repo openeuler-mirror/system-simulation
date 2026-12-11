@@ -30,8 +30,5 @@
 
 bool qemu_arch_available(uint64_t arch_bitmask)
 {
-    if (target_combined_binary() && !target_info()) {
-        return true;
-    }
-    return extract64(arch_bitmask, target_arch(), 1);
+    return (arch_bitmask & target_mask_selected()) != 0;
 }

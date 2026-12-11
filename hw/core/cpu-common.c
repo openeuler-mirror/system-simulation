@@ -29,7 +29,9 @@
 #include "qemu/lockcnt.h"
 #include "qemu/error-report.h"
 #include "qemu/qemu-print.h"
+#include "qemu/base-arch-defs.h"
 #include "qemu/target-info.h"
+#include "qemu/target-info-qom.h"
 #include "exec/log.h"
 #include "exec/gdbstub.h"
 #include "system/tcg.h"
@@ -158,14 +160,30 @@ ObjectClass *cpu_class_by_name(const char *typename, const char *cpu_model)
 
 char *cpu_model_from_type(const char *typename)
 {
-    g_autofree char *suffix = g_strdup_printf("-%s", target_cpu_type());
-
     if (!object_class_by_name(typename)) {
         return NULL;
     }
 
-    if (g_str_has_suffix(typename, suffix)) {
-        return g_strndup(typename, strlen(typename) - strlen(suffix));
+    if (target_info()) {
+        g_autofree char *suffix = g_strdup_printf("-%s", target_cpu_type());
+        if (g_str_has_suffix(typename, suffix)) {
+            return g_strndup(typename, strlen(typename) - strlen(suffix));
+        }
+        return g_strdup(typename);
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list(TYPE_TARGET_INFO, false);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        g_autofree char *suffix = g_strdup_printf("-%s", ti->cpu_type);
+        if (g_str_has_suffix(typename, suffix)) {
+            return g_strndup(typename, strlen(typename) - strlen(suffix));
+        }
     }
 
     return g_strdup(typename);
@@ -215,7 +233,24 @@ const char *parse_cpu_option(const char *cpu_option)
         exit(1);
     }
 
-    oc = cpu_class_by_name(target_cpu_type(), model_pieces[0]);
+    if (target_info()) {
+        oc = cpu_class_by_name(target_cpu_type(), model_pieces[0]);
+    } else {
+        uint64_t mask = target_mask_selected();
+        g_autoptr(GSList) targets =
+            object_class_get_list(TYPE_TARGET_INFO, false);
+        oc = NULL;
+        for (GSList *el = targets; el; el = el->next) {
+            const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+            if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+                continue;
+            }
+            oc = cpu_class_by_name(ti->cpu_type, model_pieces[0]);
+            if (oc) {
+                break;
+            }
+        }
+    }
     if (oc == NULL) {
         error_report("unable to find CPU model '%s'", model_pieces[0]);
         g_strfreev(model_pieces);
@@ -402,18 +437,41 @@ static void cpu_list_entry(gpointer data, gpointer user_data)
     }
 }
 
-void list_cpus(void)
+static void list_cpus_for_type(const char *cpu_type)
 {
-    CPUClass *cc = CPU_CLASS(object_class_by_name(target_cpu_type()));
+    CPUClass *cc = CPU_CLASS(object_class_by_name(cpu_type));
 
     if (cc->list_cpus) {
         cc->list_cpus();
     } else {
         GSList *list;
 
-        list = object_class_get_list_sorted(TYPE_CPU, false);
+        list = object_class_get_list_sorted(cpu_type, false);
         qemu_printf("Available CPUs:\n");
         g_slist_foreach(list, cpu_list_entry, NULL);
         g_slist_free(list);
+    }
+}
+
+void list_cpus(void)
+{
+    if (target_info()) {
+        list_cpus_for_type(target_cpu_type());
+        return;
+    }
+
+    uint64_t mask = target_mask_selected();
+    g_autoptr(GSList) targets = object_class_get_list_sorted(TYPE_TARGET_INFO,
+                                                             false);
+    g_autoptr(GHashTable) seen = g_hash_table_new(g_str_hash, g_str_equal);
+
+    for (GSList *el = targets; el; el = el->next) {
+        const TargetInfo *ti = TARGET_INFO_CLASS(el->data)->target_info;
+        if (!(mask & QEMU_ARCH_BIT(ti->target_arch))) {
+            continue;
+        }
+        if (g_hash_table_add(seen, (gpointer)ti->cpu_type)) {
+            list_cpus_for_type(ti->cpu_type);
+        }
     }
 }

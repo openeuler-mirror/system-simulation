@@ -1108,7 +1108,12 @@ static void arm_setup_direct_kernel_boot(ARMCPU *cpu,
     info->is_linux = is_linux;
 
     for (cs = first_cpu; cs; cs = CPU_NEXT(cs)) {
-        ARM_CPU(cs)->env.boot_info = info;
+        ARMCPU *armcpu = (ARMCPU *)object_dynamic_cast(OBJECT(cs),
+                                                       TYPE_ARM_CPU);
+        if (!armcpu) {
+            continue;
+        }
+        armcpu->env.boot_info = info;
     }
 }
 
@@ -1190,7 +1195,12 @@ void arm_load_kernel(ARMCPU *cpu, MachineState *ms, struct arm_boot_info *info)
      * arranging that we start it correctly.
      */
     for (cs = first_cpu; cs; cs = CPU_NEXT(cs)) {
-        qemu_register_reset(do_cpu_reset, ARM_CPU(cs));
+        ARMCPU *armcpu = (ARMCPU *)object_dynamic_cast(OBJECT(cs),
+                                                       TYPE_ARM_CPU);
+        if (!armcpu) {
+            continue;
+        }
+        qemu_register_reset(do_cpu_reset, armcpu);
         nb_cpus++;
     }
 
@@ -1255,12 +1265,17 @@ void arm_load_kernel(ARMCPU *cpu, MachineState *ms, struct arm_boot_info *info)
 
     if (info->psci_conduit != QEMU_PSCI_CONDUIT_DISABLED) {
         for (cs = first_cpu; cs; cs = CPU_NEXT(cs)) {
+            ARMCPU *armcpu = (ARMCPU *)object_dynamic_cast(OBJECT(cs),
+                                                           TYPE_ARM_CPU);
+            if (!armcpu) {
+                continue;
+            }
             Object *cpuobj = OBJECT(cs);
 
             object_property_set_int(cpuobj, "psci-conduit", info->psci_conduit,
                                     &error_abort);
             /* Secondary CPUs start in PSCI powered-down state.  */
-            if (ARM_CPU(cs) != info->primary_cpu) {
+            if (armcpu != info->primary_cpu) {
                 object_property_set_bool(cpuobj, "start-powered-off", true,
                                          &error_abort);
             }

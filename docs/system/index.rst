@@ -45,3 +45,4 @@ or Hypervisor.Framework.
    sriov
    qemu-colo
    guest-memfd
+   space/space-ref

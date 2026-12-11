@@ -2546,10 +2546,25 @@ static int accelerator_set_property(void *opaque,
     return object_parse_property_opt(opaque, name, value, "accel", errp);
 }
 
+static bool machine_accel_is_valid(const MachineClass *mc, const char *acc)
+{
+    if (!mc->valid_accels) {
+        return true;
+    }
+
+    for (int i = 0; mc->valid_accels[i]; i++) {
+        if (g_str_equal(mc->valid_accels[i], acc)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static int do_configure_accelerator(void *opaque, QemuOpts *opts, Error **errp)
 {
     bool *p_init_failed = opaque;
     const char *acc = qemu_opt_get(opts, "accel");
+    MachineClass *mc = MACHINE_GET_CLASS(current_machine);
     AccelClass *ac = accel_find(acc);
     AccelState *accel;
     int ret;
@@ -2557,6 +2572,12 @@ static int do_configure_accelerator(void *opaque, QemuOpts *opts, Error **errp)
 
     if (!acc) {
         error_setg(errp, QERR_MISSING_PARAMETER, "accel");
+        goto bad;
+    }
+
+    if (!machine_accel_is_valid(mc, acc)) {
+        error_report("accelerator '%s' is not supported by machine '%s'",
+                     acc, mc->name);
         goto bad;
     }
 
@@ -2596,6 +2617,7 @@ bad:
 
 static void configure_accelerators(const char *progname)
 {
+    MachineClass *mc = MACHINE_GET_CLASS(current_machine);
     bool init_failed = false;
 
     qemu_opts_foreach(qemu_find_opts("icount"),
@@ -2605,28 +2627,42 @@ static void configure_accelerators(const char *progname)
         char **accel_list, **tmp;
 
         if (accelerators == NULL) {
-            /* Select the default accelerator */
-            bool have_tcg = accel_find("tcg");
-            bool have_kvm = accel_find("kvm");
-            bool have_hvf = accel_find("hvf");
-
-            if (have_tcg && have_kvm) {
-                if (g_str_has_suffix(progname, "kvm")) {
-                    /* If the program name ends with "kvm", we prefer KVM */
-                    accelerators = "kvm:tcg";
-                } else {
-                    accelerators = "tcg:kvm";
+            if (mc->valid_accels) {
+                for (int i = 0; mc->valid_accels[i]; i++) {
+                    if (accel_find(mc->valid_accels[i])) {
+                        accelerators = mc->valid_accels[i];
+                        break;
+                    }
                 }
-            } else if (have_kvm) {
-                accelerators = "kvm";
-            } else if (have_tcg) {
-                accelerators = "tcg";
-            } else if (have_hvf) {
-                accelerators = "hvf";
+                if (accelerators == NULL) {
+                    error_report("No supported accelerator available for "
+                                 "machine '%s'", mc->name);
+                    exit(1);
+                }
             } else {
-                error_report("No accelerator selected and"
-                             " no default accelerator available");
-                exit(1);
+                /* Select the default accelerator */
+                bool have_tcg = accel_find("tcg");
+                bool have_kvm = accel_find("kvm");
+                bool have_hvf = accel_find("hvf");
+
+                if (have_tcg && have_kvm) {
+                    if (g_str_has_suffix(progname, "kvm")) {
+                        /* If the program name ends with "kvm", we prefer KVM */
+                        accelerators = "kvm:tcg";
+                    } else {
+                        accelerators = "tcg:kvm";
+                    }
+                } else if (have_kvm) {
+                    accelerators = "kvm";
+                } else if (have_tcg) {
+                    accelerators = "tcg";
+                } else if (have_hvf) {
+                    accelerators = "hvf";
+                } else {
+                    error_report("No accelerator selected and"
+                                 " no default accelerator available");
+                    exit(1);
+                }
             }
         }
         accel_list = g_strsplit(accelerators, ":", 0);
@@ -2636,7 +2672,11 @@ static void configure_accelerators(const char *progname)
              * Filter invalid accelerators here, to prevent obscenities
              * such as "-machine accel=tcg,,thread=single".
              */
-            if (accel_find(*tmp)) {
+            if (!machine_accel_is_valid(mc, *tmp)) {
+                init_failed = true;
+                error_report("accelerator '%s' is not supported by "
+                             "machine '%s'", *tmp, mc->name);
+            } else if (accel_find(*tmp)) {
                 qemu_opts_parse_noisily(qemu_find_opts("accel"), *tmp, true);
             } else {
                 init_failed = true;

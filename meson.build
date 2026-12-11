@@ -3736,6 +3736,7 @@ io_ss = ss.source_set()
 qmp_ss = ss.source_set()
 qom_ss = ss.source_set()
 system_ss = ss.source_set()
+multi_target_system_ss = ss.source_set()
 specific_fuzz_ss = ss.source_set()
 specific_ss = ss.source_set()
 rust_devices_ss = ss.source_set()
@@ -4581,6 +4582,16 @@ multi_target_link_args = emulator_link_args
 multi_target_link_args += enable_modules ? ['@block.syms', '@qemu.syms'] : []
 
 if multi_target_final_targets.length() > 1
+  if 'aarch64-softmmu' in multi_target_final_targets and 'riscv64-softmmu' in multi_target_final_targets
+    mt_system_ss = multi_target_system_ss.apply(config_host, strict: false)
+    libmulti_target_system = static_library('multi-target-system',
+                                            sources: mt_system_ss.sources() + genh,
+                                            c_args: ['-DCONFIG_SOFTMMU',
+                                                     '-DCOMPILING_SYSTEM_VS_USER'],
+                                            dependencies: mt_system_ss.dependencies(),
+                                            build_by_default: false)
+    multi_target_objects += libmulti_target_system.extract_all_objects(recursive: true)
+  endif
   qemu_system_name = 'qemu-system'
   if host_os == 'darwin'
     qemu_system_name += '-unsigned'

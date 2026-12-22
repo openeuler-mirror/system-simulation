@@ -582,6 +582,20 @@ uint64_t riscv_new_csr_seed(uint64_t new_value,
 }
 
 #ifndef CONFIG_USER_ONLY
+CPUState *riscv_cpu_by_hartid(uint64_t hartid)
+{
+    CPUState *cs;
+
+    CPU_FOREACH(cs) {
+        RISCVCPU *cpu = (RISCVCPU *)object_dynamic_cast(OBJECT(cs),
+                                                        TYPE_RISCV_CPU);
+        if (cpu && cpu->env.mhartid == hartid) {
+            return cs;
+        }
+    }
+    return NULL;
+}
+
 /* Used by lots of folks in hw/intc */
 int riscv_cpu_claim_interrupts(RISCVCPU *cpu, uint64_t interrupts)
 {

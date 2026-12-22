@@ -140,7 +140,7 @@ static uint64_t riscv_aclint_mtimer_read(void *opaque, hwaddr addr,
         size_t hartid = mtimer->hartid_base +
                         ((addr - mtimer->timecmp_base) >> 3);
         size_t hartid_offset = hartid - mtimer->hartid_base;
-        CPUState *cpu = cpu_by_arch_id(hartid);
+        CPUState *cpu = riscv_cpu_by_hartid(hartid);
         CPURISCVState *env = cpu ? cpu_env(cpu) : NULL;
         if (!env) {
             qemu_log_mask(LOG_GUEST_ERROR,
@@ -184,7 +184,7 @@ static void riscv_aclint_mtimer_write(void *opaque, hwaddr addr,
         size_t hartid = mtimer->hartid_base +
                         ((addr - mtimer->timecmp_base) >> 3);
         size_t hartid_offset = hartid - mtimer->hartid_base;
-        CPUState *cpu = cpu_by_arch_id(hartid);
+        CPUState *cpu = riscv_cpu_by_hartid(hartid);
         CPURISCVState *env = cpu ? cpu_env(cpu) : NULL;
         if (!env) {
             qemu_log_mask(LOG_GUEST_ERROR,
@@ -243,7 +243,7 @@ static void riscv_aclint_mtimer_write(void *opaque, hwaddr addr,
 
         /* Check if timer interrupt is triggered for each hart. */
         for (i = 0; i < mtimer->num_harts; i++) {
-            CPUState *cpu = cpu_by_arch_id(mtimer->hartid_base + i);
+            CPUState *cpu = riscv_cpu_by_hartid(mtimer->hartid_base + i);
             CPURISCVState *env = cpu ? cpu_env(cpu) : NULL;
             if (!env) {
                 continue;
@@ -307,7 +307,7 @@ static void riscv_aclint_mtimer_realize(DeviceState *dev, Error **errp)
     s->timecmp = g_new0(uint64_t, s->num_harts);
     /* Claim timer interrupt bits */
     for (i = 0; i < s->num_harts; i++) {
-        CPUState *cpu_by_hartid = cpu_by_arch_id(s->hartid_base + i);
+        CPUState *cpu_by_hartid = riscv_cpu_by_hartid(s->hartid_base + i);
         if (cpu_by_hartid == NULL) {
             /* Valid for sparse hart layouts - skip this hart ID */
             continue;
@@ -397,7 +397,7 @@ DeviceState *riscv_aclint_mtimer_create(MemoryRegion *container,
         sysbus_mmio_get_region(SYS_BUS_DEVICE(dev), 0));
 
     for (i = 0; i < num_harts; i++) {
-        CPUState *cpu = cpu_by_arch_id(hartid_base + i);
+        CPUState *cpu = riscv_cpu_by_hartid(hartid_base + i);
         RISCVCPU *rvcpu = RISCV_CPU(cpu);
         CPURISCVState *env = cpu ? cpu_env(cpu) : NULL;
         riscv_aclint_mtimer_callback *cb =
@@ -432,7 +432,7 @@ static uint64_t riscv_aclint_swi_read(void *opaque, hwaddr addr,
 
     if (addr < (swi->num_harts << 2)) {
         size_t hartid = swi->hartid_base + (addr >> 2);
-        CPUState *cpu = cpu_by_arch_id(hartid);
+        CPUState *cpu = riscv_cpu_by_hartid(hartid);
         CPURISCVState *env = cpu ? cpu_env(cpu) : NULL;
         if (!env) {
             qemu_log_mask(LOG_GUEST_ERROR,
@@ -455,7 +455,7 @@ static void riscv_aclint_swi_write(void *opaque, hwaddr addr, uint64_t value,
 
     if (addr < (swi->num_harts << 2)) {
         size_t hartid = swi->hartid_base + (addr >> 2);
-        CPUState *cpu = cpu_by_arch_id(hartid);
+        CPUState *cpu = riscv_cpu_by_hartid(hartid);
         CPURISCVState *env = cpu ? cpu_env(cpu) : NULL;
         if (!env) {
             qemu_log_mask(LOG_GUEST_ERROR,
@@ -506,7 +506,7 @@ static void riscv_aclint_swi_realize(DeviceState *dev, Error **errp)
 
     /* Claim software interrupt bits */
     for (i = 0; i < swi->num_harts; i++) {
-        CPUState *cpu_by_hartid = cpu_by_arch_id(swi->hartid_base + i);
+        CPUState *cpu_by_hartid = riscv_cpu_by_hartid(swi->hartid_base + i);
         if (cpu_by_hartid == NULL) {
             /* Valid for sparse hart layouts - skip this hart ID */
             continue;
@@ -576,7 +576,7 @@ DeviceState *riscv_aclint_swi_create(MemoryRegion *container,
         sysbus_mmio_get_region(SYS_BUS_DEVICE(dev), 0));
 
     for (i = 0; i < num_harts; i++) {
-        CPUState *cpu = cpu_by_arch_id(hartid_base + i);
+        CPUState *cpu = riscv_cpu_by_hartid(hartid_base + i);
         if (cpu == NULL) {
             /* Valid for sparse hart layouts - skip this hart ID */
             continue;
